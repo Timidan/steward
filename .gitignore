@@ -1,0 +1,4 @@
+ideation/
+node_modules/
+.env
+*.log
