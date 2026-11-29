@@ -10,7 +10,7 @@ Live: [the notes](https://steward-b6vmx.sprites.app) and [Steward's page](https:
 
 Once Memos migrates its database, the old version refuses to start on it ("cannot downgrade schema version"). Putting the old binary back does nothing. The only way back is the machine as it was before the update.
 
-Steward takes a Sprite checkpoint before every step, so an update that breaks something is undone in about 3 seconds, migration and all.
+Steward takes a Sprite checkpoint before every step, so an update that breaks something is undone in 3 to 4 seconds, migration and all.
 
 ## What a run does
 
@@ -37,7 +37,7 @@ Memos 0.30.0 with 12 notes. Press **Update Memos**. The newest release on 29 Nov
 - 26.11.3 starts and looks healthy, with 12 of 12 notes. But saving through `/api/v1` now gets `410 Gone`.
 - Steward restores the checkpoint. Memos is back on 0.31.0 with all 12 notes, and the report and a snapshot go to Box.
 
-The whole run takes about 22 seconds, from the button to the Box copy. This is a real breaking change in a real release, not an injected error. A health check alone stays green through it.
+The whole run takes about 23 seconds, from the button to the Box copy. This is a real breaking change in a real release, not an injected error. A health check alone stays green through it.
 
 ## Jev's job, checked
 
