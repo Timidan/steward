@@ -13,7 +13,9 @@ const RUN = `${DIR}/run.json`, UPDATING = `${DIR}/updating`, HISTORY = `${DIR}/h
 const DONE = ["kept", "undone", "failed", "current"];
 const GATEWAY = "https://api.sprites.dev/v1/gateway";
 // The person's saved requests: what their own tools call, and a read-only way to check it still works.
-const SAVED = [{ name: "Save to Memos page", call: "POST /api/v1/memos", check: "/api/v1/memos?pageSize=1" }];
+// Here: saving a memo through the old API, which every Memos client used before 26.10.
+const SAVED = [{ name: "Saving a memo through /api/v1", call: "POST /api/v1/memos", check: "/api/v1/memos?pageSize=1" }];
+const lc = (t) => t[0].toLowerCase() + t.slice(1);
 
 const sh = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8" });
 // Every network call gives up after a minute, so a stalled service can't keep a run (and its hold) alive.
@@ -82,7 +84,7 @@ const checks = (b, a, to) => [
   { name: "Memos answers", ok: a.health === 200, detail: `healthz ${a.health}` },
   { name: `Runs ${to}`, ok: a.version === to, detail: `version ${a.version}` },
   { name: "All notes there", ok: a.notes === b.notes, detail: `${a.notes} of ${b.notes}` },
-  ...a.saved.map((s) => ({ name: `${s.name} works`, ok: s.status === 200, detail: `GET ${s.check} → ${s.status}` })),
+  ...a.saved.map((s) => ({ name: s.name, ok: s.status === 200, detail: `GET ${s.check} → ${s.status}` })),
 ];
 
 // Memos says itself when a build needs an earlier step first. Ask each build on a copy of the data.
@@ -124,12 +126,12 @@ function report(run) {
   const kept = run.steps.filter((s) => s.result === "kept").map((s) => s.to);
   if (run.state === "kept") return `Memos is on ${run.to}. I updated it in ${kept.length} step${kept.length > 1 ? "s" : ""} (${kept.join(", ")}), checked each one, and all ${run.after.notes} notes are there.`;
   const bad = run.steps.find((s) => s.result !== "kept");
-  const broke = bad.checks ? `broke your ${bad.checks.filter((c) => !c.ok).map((c) => `${c.name.replace(/ works$/, "")} (${c.detail})`).join(", ")}` : "was interrupted";
+  const broke = bad.checks ? `broke ${bad.checks.filter((c) => !c.ok).map((c) => `${lc(c.name)} (${c.detail})`).join(", ")}` : "was interrupted";
   const warned = (run.risks || []).filter((r) => r.p >= 0.5).map((r) => r.release);
   return [`Memos ${bad.to} ${broke}.`,
-    warned.length ? `The ${warned.join(", ")} release notes warned about it, so I tried it under a checkpoint first.` : "",
+    warned.length ? `Jev had flagged it in the ${warned.join(", ")} release notes.` : "",
     `I undid it, so Memos runs ${run.restored.version}${kept.length ? `, which passed every check` : ""}, and all ${run.restored.notes} notes are there.`,
-    bad.checks ? `Fix your ${bad.checks.filter((c) => !c.ok).map((c) => c.name.replace(/ works$/, "")).join(" and ")} for Memos ${bad.to}, then press Update again.` : ""].filter(Boolean).join(" ");
+    bad.checks ? `Fix that for Memos ${bad.to}, then press Update again.` : ""].filter(Boolean).join(" ");
 }
 
 // A copy of the notes and the report leave the machine: checkpoints disappear with the Sprite.
@@ -210,7 +212,7 @@ async function update(target) {
     try {
       run.risks = await risks(releases.filter((r) => newer(r.version, run.from) > 0 && newer(r.version, run.to) <= 0));
       const flagged = run.risks.filter((r) => r.p >= 0.5);
-      note(run, flagged.length ? `Jev: ${flagged.map((r) => `${r.release} may break ${r.request} (${r.p.toFixed(2)})`).join("; ")}`
+      note(run, flagged.length ? `Jev: ${flagged.map((r) => `${r.release} may break ${lc(r.request)} (${r.p.toFixed(2)})`).join("; ")}`
         : `Jev read ${run.risks.length / SAVED.length} release notes: no saved request at risk`);
     } catch (e) { note(run, `Jev did not answer: ${e.message}`); }
 
