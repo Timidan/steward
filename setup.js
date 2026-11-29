@@ -61,9 +61,17 @@ const NOTES = [
   if (!have) for (const content of NOTES) await api("POST", "/api/v1/memos", { content, visibility: "PUBLIC" }, token);
   console.log("public notes:", (await api("GET", "/api/v1/memos?pageSize=50")).json?.memos?.length);
 
+  // The owner's key for Steward's buttons: open /steward?key=<owner-key>. Without it the page is read-only.
+  const keyFile = `${__dirname}/owner-key`;
+  if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, crypto.randomBytes(18).toString("base64url"), { mode: 0o600 });
+
   if (!/\bfront\b/.test(services())) {
     sh("sprite-env", "services", "create", "front", "--cmd", process.execPath, "--args", `${__dirname}/server.js`,
       "--http-port", "8080", "--no-stream");
+  } else { // load the new code
+    sh("sprite-env", "services", "stop", "front");
+    sh("sprite-env", "services", "start", "front");
   }
+  await new Promise((r) => setTimeout(r, 1500));
   console.log("front:", (await fetch("http://127.0.0.1:8080/steward").then((r) => r.status).catch(() => 0)));
 })().catch((e) => { console.error(e.message); process.exit(1); });
