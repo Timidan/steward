@@ -21,6 +21,7 @@ const isOwner = (key) => {
     return got.length === want.length && crypto.timingSafeEqual(got, want);
   } catch { return false; }
 };
+const cookieKey = (req) => (req.headers.cookie || "").match(/(?:^|;\s*)steward_key=([^;]+)/)?.[1];
 const when = (iso) => iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "";
 
 const CSS = `
@@ -46,7 +47,6 @@ ul{padding-left:1.1rem;margin:.25rem 0}`;
 async function page(key) {
   const run = read(), owner = isOwner(key), busy = run && !run.finished;
   const now = busy ? null : await facts().catch(() => null);
-  const k = owner ? `<input type="hidden" name="key" value="${esc(key)}">` : "";
   const report = !run ? "Steward has not run yet." : busy ? `Working: ${esc(run.log[run.log.length - 1] || "starting")}` : esc(run.report);
   const steps = (run?.steps || []).map((s) => `<tr><td class="version">${esc(s.to)}</td><td><code>${esc(s.checkpoint)}</code></td>
     <td class="${s.result === "undone" ? "bad" : ""}">${esc(s.result || "installing")}</td>
@@ -63,7 +63,7 @@ if(!j||j.finished||j.log.length!==${run.log.length})return location.reload()}cat
 <header><div><h1>Steward</h1><p>Updates your self-hosted Memos and undoes any update that breaks it.</p></div>
 <p><span class="version">${now?.version ? `Memos ${esc(now.version)}` : "Memos updating"}</span> · <a href="/">Open Memos</a></p></header>
 <p class="report">${report}</p>
-${owner ? `<form method="post">${k}<button formaction="/steward/update" ${busy ? "disabled" : ""}>Update Memos</button>
+${owner ? `<form method="post"><button formaction="/steward/update" ${busy ? "disabled" : ""}>Update Memos</button>
 <button class="quiet" formaction="/steward/undo" ${busy ? "disabled" : ""}>Undo last update</button></form>` : ""}
 ${steps ? `<h2>Steps, each under a whole-machine checkpoint</h2><table><tr><th>Version</th><th>Checkpoint</th><th>Result</th><th>Checks</th></tr>${steps}</table>` : ""}
 ${risks ? `<h2>Release notes read by Jev</h2><table><tr><th>Release</th><th>Saved request</th><th>Jev</th></tr>${risks}</table>` : ""}
@@ -78,7 +78,7 @@ http.createServer(async (req, res) => {
   if (req.method === "POST" && ["/steward/update", "/steward/undo"].includes(url.pathname)) {
     let body = "";
     for await (const chunk of req) body += chunk;
-    const key = new URLSearchParams(body).get("key") || url.searchParams.get("key");
+    const key = cookieKey(req) || new URLSearchParams(body).get("key");
     const run = read();
     if (!isOwner(key)) { res.writeHead(403); return res.end("Only the owner can do that.\n"); }
     if (run && !DONE.includes(run.state)) { res.writeHead(409); return res.end("A run is already going.\n"); }
@@ -90,7 +90,7 @@ http.createServer(async (req, res) => {
       r.resume();
       r.on("end", () => {
         url.pathname === "/steward/undo" ? start("undo") : start("update", ...(to ? [to] : []));
-        res.writeHead(303, { location: `/steward?key=${encodeURIComponent(key)}` });
+        res.writeHead(303, { location: "/steward" });
         res.end();
       });
     });
@@ -102,8 +102,14 @@ http.createServer(async (req, res) => {
     return res.end(JSON.stringify(read()));
   }
   if (url.pathname === "/steward") {
+    const key = url.searchParams.get("key");
+    if (key && isOwner(key)) { // swap the key in the address for a cookie, so it never shows on screen
+      res.writeHead(303, { location: "/steward",
+        "set-cookie": `steward_key=${key}; Path=/steward; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000` });
+      return res.end();
+    }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    return res.end(await page(url.searchParams.get("key")));
+    return res.end(await page(cookieKey(req)));
   }
   if (fs.existsSync(`${DIR}/updating`)) {
     res.writeHead(503, { "retry-after": "30", "content-type": "text/plain" });

@@ -50,7 +50,7 @@ Steward asked Jev whether five real Memos releases break `POST /api/v1/memos`. I
 1. Create a Sprite with a label: `sprite create --label steward steward`.
 2. In the Fly dashboard, add the **Box** and **TypeSafe AI** connectors. Under each one's access settings, give it to Sprites with the label `steward`.
 3. Run `./deploy.sh steward`. It installs Memos 0.30.0, an owner account with sign-up closed, sample notes and Steward's front on the web port.
-4. Open `https://<sprite-url>/steward?key=<owner-key>`. The key is in `/home/sprite/steward/owner-key` on the Sprite. Without the key the page is read-only.
+4. Open `https://<sprite-url>/steward?key=<owner-key>` once. The key is in `/home/sprite/steward/owner-key` on the Sprite. Steward swaps it for a cookie, so the address shows only `/steward`. Without the key the page is read-only.
 
 ## Files
 
@@ -62,7 +62,7 @@ Steward asked Jev whether five real Memos releases break `POST /api/v1/memos`. I
 ## Limits
 
 - One app (Memos) and one saved request.
-- The owner key travels in the page address.
+- One owner, one key. The key lives in a cookie after the first visit.
 - "Undo last update" restores the checkpoint taken before the last kept update, so notes written since then are lost. Memos itself says your backup is the way back.
 - A restore brings back the whole machine, Steward's own code included, as it was at that checkpoint.
 - There's no scheduled run yet. Any outside cron that presses Update would do.
